@@ -1,37 +1,106 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { users, incomes, expenses, goals, type User, type InsertUser, type Income, type InsertIncome, type Expense, type InsertExpense, type Goal, type InsertGoal } from "@shared/schema";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
+  // Users
+  getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  listUsers(): Promise<User[]>;
+
+  // Incomes
+  createIncome(income: InsertIncome): Promise<Income>;
+  getIncomesByUser(userId: number): Promise<Income[]>;
+  getAllIncomes(): Promise<Income[]>;
+
+  // Expenses
+  createExpense(expense: InsertExpense): Promise<Expense>;
+  listExpenses(): Promise<Expense[]>;
+
+  // Goals
+  createGoal(goal: InsertGoal): Promise<Goal>;
+  listGoals(): Promise<Goal[]>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private users: Map<number, User>;
+  private incomes: Map<number, Income>;
+  private expenses: Map<number, Expense>;
+  private goals: Map<number, Goal>;
+  private currentId: { [key: string]: number };
 
   constructor() {
     this.users = new Map();
+    this.incomes = new Map();
+    this.expenses = new Map();
+    this.goals = new Map();
+    this.currentId = { users: 1, incomes: 1, expenses: 1, goals: 1 };
   }
 
-  async getUser(id: string): Promise<User | undefined> {
+  // Users
+  async getUser(id: number): Promise<User | undefined> {
     return this.users.get(id);
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    return Array.from(this.users.values()).find(u => u.username === username);
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
+    const id = this.currentId.users++;
+    const user: User = { ...insertUser, id, baseIncome: insertUser.baseIncome || "0" };
     this.users.set(id, user);
     return user;
+  }
+
+  async listUsers(): Promise<User[]> {
+    return Array.from(this.users.values());
+  }
+
+  // Incomes
+  async createIncome(insertIncome: InsertIncome): Promise<Income> {
+    const id = this.currentId.incomes++;
+    const income: Income = { ...insertIncome, id, date: new Date() };
+    this.incomes.set(id, income);
+    
+    // Update user base income logic could go here, but for now we just track specific income entries
+    return income;
+  }
+
+  async getIncomesByUser(userId: number): Promise<Income[]> {
+    return Array.from(this.incomes.values()).filter(i => i.userId === userId);
+  }
+
+  async getAllIncomes(): Promise<Income[]> {
+    return Array.from(this.incomes.values());
+  }
+
+  // Expenses
+  async createExpense(insertExpense: InsertExpense): Promise<Expense> {
+    const id = this.currentId.expenses++;
+    const expense: Expense = { ...insertExpense, id, date: new Date() };
+    this.expenses.set(id, expense);
+    return expense;
+  }
+
+  async listExpenses(): Promise<Expense[]> {
+    return Array.from(this.expenses.values());
+  }
+
+  // Goals
+  async createGoal(insertGoal: InsertGoal): Promise<Goal> {
+    const id = this.currentId.goals++;
+    const goal: Goal = { 
+      ...insertGoal, 
+      id, 
+      currentAmount: insertGoal.currentAmount || "0",
+      deadline: insertGoal.deadline ? new Date(insertGoal.deadline) : null 
+    };
+    this.goals.set(id, goal);
+    return goal;
+  }
+
+  async listGoals(): Promise<Goal[]> {
+    return Array.from(this.goals.values());
   }
 }
 
