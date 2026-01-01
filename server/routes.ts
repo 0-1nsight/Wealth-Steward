@@ -47,7 +47,11 @@ export async function registerRoutes(
   // Incomes
   app.post(api.incomes.create.path, async (req, res) => {
     try {
-      const input = insertIncomeSchema.parse(req.body);
+      const bodySchema = insertIncomeSchema.extend({
+        amount: z.coerce.string(),
+        userId: z.coerce.number(),
+      });
+      const input = bodySchema.parse(req.body);
       const income = await storage.createIncome(input);
       res.status(201).json(income);
     } catch (err) {
@@ -67,7 +71,11 @@ export async function registerRoutes(
   // Expenses
   app.post(api.expenses.create.path, async (req, res) => {
     try {
-      const input = insertExpenseSchema.parse(req.body);
+      const bodySchema = insertExpenseSchema.extend({
+        amount: z.coerce.string(),
+        userId: z.coerce.number(),
+      });
+      const input = bodySchema.parse(req.body);
       const expense = await storage.createExpense(input);
       res.status(201).json(expense);
     } catch (err) {
@@ -133,7 +141,12 @@ export async function registerRoutes(
   // Goals
   app.post(api.goals.create.path, async (req, res) => {
     try {
-      const input = insertGoalSchema.parse(req.body);
+      const bodySchema = insertGoalSchema.extend({
+        targetAmount: z.coerce.string(),
+        currentAmount: z.coerce.string().optional(),
+        userId: z.coerce.number().nullable(),
+      });
+      const input = bodySchema.parse(req.body);
       const goal = await storage.createGoal(input);
       res.status(201).json(goal);
     } catch (err) {
