@@ -1,38 +1,44 @@
 import { useState } from "react";
-import { useExpenses, useCreateExpense } from "@/hooks/use-finances";
+import { useExpenses, useCreateExpense, useDeleteExpense, useUpdateExpense } from "@/hooks/use-finances";
 import { useCurrentUser } from "@/hooks/use-users";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertExpenseSchema } from "@shared/schema";
+import type { Expense } from "@shared/schema";
 import { z } from "zod";
-import { Plus, Loader2, Users, User, Receipt } from "lucide-react";
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogTrigger,
-  DialogDescription
+import { Plus, Loader2, Users, User, Receipt, Pencil, Trash2, MoreHorizontal } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { clsx } from "clsx";
 import { Checkbox } from "@/components/ui/checkbox";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 
 const formSchema = insertExpenseSchema.extend({
@@ -44,40 +50,132 @@ const formSchema = insertExpenseSchema.extend({
 type FormValues = z.infer<typeof formSchema>;
 
 const CATEGORIES = [
-  "Housing", "Utilities", "Food", "Transportation", 
-  "Entertainment", "Health", "Shopping", "Other"
+  "Housing", "Utilities", "Food", "Transportation",
+  "Entertainment", "Health", "Shopping", "Other",
 ];
+
+function ExpenseForm({
+  defaultValues,
+  onSubmit,
+  isPending,
+  onCancel,
+}: {
+  defaultValues: FormValues;
+  onSubmit: (data: FormValues) => void;
+  isPending: boolean;
+  onCancel: () => void;
+}) {
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues,
+  });
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-4">
+      <input type="hidden" {...form.register("userId")} />
+
+      <div className="space-y-2">
+        <Label htmlFor="title">Description</Label>
+        <Input
+          id="title"
+          placeholder="e.g. Electricity Bill"
+          {...form.register("title")}
+          className="rounded-xl"
+          data-testid="input-expense-title"
+        />
+        {form.formState.errors.title && (
+          <p className="text-sm text-red-500">{form.formState.errors.title.message}</p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="amount">Amount ($)</Label>
+          <Input
+            id="amount"
+            type="number"
+            step="0.01"
+            placeholder="0.00"
+            {...form.register("amount")}
+            className="rounded-xl"
+            data-testid="input-expense-amount"
+          />
+          {form.formState.errors.amount && (
+            <p className="text-sm text-red-500">{form.formState.errors.amount.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label>Category</Label>
+          <Select
+            onValueChange={(val) => form.setValue("category", val)}
+            defaultValue={form.getValues("category")}
+          >
+            <SelectTrigger className="rounded-xl" data-testid="select-expense-category">
+              <SelectValue placeholder="Select" />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map((cat) => (
+                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {form.formState.errors.category && (
+            <p className="text-sm text-red-500">{form.formState.errors.category.message}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex items-center space-x-2 pt-2">
+        <Checkbox
+          id="isShared"
+          checked={form.watch("isShared")}
+          onCheckedChange={(checked) => form.setValue("isShared", checked as boolean)}
+          data-testid="checkbox-expense-shared"
+        />
+        <Label htmlFor="isShared" className="cursor-pointer font-normal">
+          This is a shared household expense
+        </Label>
+      </div>
+
+      <div className="pt-2 flex gap-2 justify-end">
+        <Button type="button" variant="outline" onClick={onCancel} data-testid="button-cancel-expense">
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={isPending}
+          className="bg-destructive hover:bg-destructive/90 text-white"
+          data-testid="button-submit-expense"
+        >
+          {isPending && <Loader2 className="animate-spin mr-2" size={16} />}
+          {isPending ? "Saving..." : "Save Expense"}
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 export default function Expenses() {
   const { user } = useCurrentUser();
   const { data: expenses, isLoading } = useExpenses();
-  const { mutate: createExpense, isPending } = useCreateExpense();
-  const [isOpen, setIsOpen] = useState(false);
+  const { mutate: createExpense, isPending: isCreating } = useCreateExpense();
+  const { mutate: deleteExpense, isPending: isDeleting } = useDeleteExpense();
+  const { mutate: updateExpense, isPending: isUpdating } = useUpdateExpense();
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      userId: user?.id,
-      title: "",
-      amount: 0,
-      category: "",
-      isShared: false,
-    }
-  });
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
 
-  const onSubmit = (data: FormValues) => {
-    createExpense(data, {
-      onSuccess: () => {
-        setIsOpen(false);
-        form.reset({
-            userId: user?.id,
-            title: "",
-            amount: 0,
-            category: "",
-            isShared: false,
-        });
-      }
-    });
+  const handleCreate = (data: FormValues) => {
+    createExpense(data, { onSuccess: () => setIsAddOpen(false) });
+  };
+
+  const handleUpdate = (data: FormValues) => {
+    if (!editingExpense) return;
+    updateExpense(
+      { id: editingExpense.id, data: { ...data, amount: String(data.amount) } },
+      { onSuccess: () => setEditingExpense(null) }
+    );
   };
 
   if (!user) return null;
@@ -90,97 +188,55 @@ export default function Expenses() {
           <p className="text-slate-500 mt-2">Manage household spending and shared costs.</p>
         </div>
 
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
-          <DialogTrigger asChild>
-            <button className="flex items-center justify-center gap-2 bg-destructive hover:bg-destructive/90 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-destructive/25 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0">
-              <Plus size={20} />
-              Add Expense
-            </button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Log Expense</DialogTitle>
-              <DialogDescription>Record a new expense.</DialogDescription>
-            </DialogHeader>
-            
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 mt-4">
-              <input type="hidden" {...form.register("userId")} value={user.id} />
-              
-              <div className="space-y-2">
-                <Label htmlFor="title">Description</Label>
-                <Input 
-                  id="title" 
-                  placeholder="e.g. Electricity Bill" 
-                  {...form.register("title")}
-                  className="rounded-xl"
-                />
-                {form.formState.errors.title && (
-                  <p className="text-sm text-red-500">{form.formState.errors.title.message}</p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="amount">Amount ($)</Label>
-                  <Input 
-                    id="amount" 
-                    type="number" 
-                    step="0.01" 
-                    placeholder="0.00" 
-                    {...form.register("amount")}
-                    className="rounded-xl"
-                  />
-                  {form.formState.errors.amount && (
-                    <p className="text-sm text-red-500">{form.formState.errors.amount.message}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                    <Label>Category</Label>
-                    <Select 
-                      onValueChange={(val) => form.setValue("category", val)}
-                      defaultValue={form.getValues("category")}
-                    >
-                      <SelectTrigger className="rounded-xl">
-                        <SelectValue placeholder="Select" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CATEGORIES.map(cat => (
-                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {form.formState.errors.category && (
-                        <p className="text-sm text-red-500">{form.formState.errors.category.message}</p>
-                    )}
-                </div>
-              </div>
-
-              <div className="flex items-center space-x-2 pt-2">
-                <Checkbox 
-                  id="isShared" 
-                  checked={form.watch("isShared")}
-                  onCheckedChange={(checked) => form.setValue("isShared", checked as boolean)}
-                />
-                <Label htmlFor="isShared" className="cursor-pointer font-normal">
-                    This is a shared household expense
-                </Label>
-              </div>
-
-              <div className="pt-2 flex justify-end">
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-destructive text-white rounded-xl font-medium hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  {isPending && <Loader2 className="animate-spin" size={16} />}
-                  {isPending ? "Adding..." : "Save Expense"}
-                </button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <button
+          onClick={() => setIsAddOpen(true)}
+          data-testid="button-add-expense"
+          className="flex items-center justify-center gap-2 bg-destructive hover:bg-destructive/90 text-white px-6 py-3 rounded-xl font-semibold shadow-lg shadow-destructive/25 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
+        >
+          <Plus size={20} />
+          Add Expense
+        </button>
       </div>
+
+      {/* Add Dialog */}
+      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Log Expense</DialogTitle>
+            <DialogDescription>Record a new expense.</DialogDescription>
+          </DialogHeader>
+          <ExpenseForm
+            defaultValues={{ userId: user.id, title: "", amount: 0, category: "", isShared: false }}
+            onSubmit={handleCreate}
+            isPending={isCreating}
+            onCancel={() => setIsAddOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Dialog */}
+      <Dialog open={!!editingExpense} onOpenChange={(open) => { if (!open) setEditingExpense(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Expense</DialogTitle>
+            <DialogDescription>Update the details of this expense.</DialogDescription>
+          </DialogHeader>
+          {editingExpense && (
+            <ExpenseForm
+              defaultValues={{
+                userId: editingExpense.userId,
+                title: editingExpense.title,
+                amount: Number(editingExpense.amount),
+                category: editingExpense.category,
+                isShared: editingExpense.isShared ?? false,
+              }}
+              onSubmit={handleUpdate}
+              isPending={isUpdating}
+              onCancel={() => setEditingExpense(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         {isLoading ? (
@@ -196,33 +252,68 @@ export default function Expenses() {
                 <TableHead className="font-semibold text-slate-500">Category</TableHead>
                 <TableHead className="font-semibold text-slate-500 text-center">Type</TableHead>
                 <TableHead className="text-right font-semibold text-slate-500">Amount</TableHead>
+                <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {expenses.map((expense) => (
-                <TableRow key={expense.id} className="hover:bg-slate-50/50 border-slate-100">
+                <TableRow key={expense.id} className="hover:bg-slate-50/50 border-slate-100" data-testid={`row-expense-${expense.id}`}>
                   <TableCell className="text-slate-600">
                     {expense.date ? format(new Date(expense.date), "MMM d, yyyy") : "-"}
                   </TableCell>
-                  <TableCell className="font-medium text-slate-900">{expense.title}</TableCell>
+                  <TableCell className="font-medium text-slate-900" data-testid={`text-expense-title-${expense.id}`}>
+                    {expense.title}
+                  </TableCell>
                   <TableCell>
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">
-                        {expense.category}
+                      {expense.category}
                     </span>
                   </TableCell>
                   <TableCell className="text-center">
                     {expense.isShared ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-600">
-                            <Users size={14} /> Shared
-                        </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-600">
+                        <Users size={14} /> Shared
+                      </span>
                     ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-                            <User size={14} /> Personal
-                        </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                        <User size={14} /> Personal
+                      </span>
                     )}
                   </TableCell>
                   <TableCell className="text-right font-bold text-slate-900">
                     -${Number(expense.amount).toLocaleString()}
+                  </TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-slate-400 hover:text-slate-700"
+                          data-testid={`button-menu-expense-${expense.id}`}
+                        >
+                          <MoreHorizontal size={16} />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onClick={() => setEditingExpense(expense)}
+                          data-testid={`button-edit-expense-${expense.id}`}
+                        >
+                          <Pencil size={14} className="mr-2" />
+                          Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => deleteExpense(expense.id)}
+                          disabled={isDeleting}
+                          className="text-red-600 focus:text-red-600"
+                          data-testid={`button-delete-expense-${expense.id}`}
+                        >
+                          <Trash2 size={14} className="mr-2" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               ))}

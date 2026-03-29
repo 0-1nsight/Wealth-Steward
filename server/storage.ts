@@ -14,6 +14,8 @@ export interface IStorage {
 
   // Expenses
   createExpense(expense: InsertExpense): Promise<Expense>;
+  updateExpense(id: number, expense: Partial<InsertExpense>): Promise<Expense | undefined>;
+  deleteExpense(id: number): Promise<boolean>;
   listExpenses(): Promise<Expense[]>;
 
   // Goals
@@ -87,6 +89,18 @@ export class MemStorage implements IStorage {
     const expense: Expense = { ...insertExpense, id, date: new Date() };
     this.expenses.set(id, expense);
     return expense;
+  }
+
+  async updateExpense(id: number, updates: Partial<InsertExpense>): Promise<Expense | undefined> {
+    const existing = this.expenses.get(id);
+    if (!existing) return undefined;
+    const updated: Expense = { ...existing, ...updates };
+    this.expenses.set(id, updated);
+    return updated;
+  }
+
+  async deleteExpense(id: number): Promise<boolean> {
+    return this.expenses.delete(id);
   }
 
   async listExpenses(): Promise<Expense[]> {

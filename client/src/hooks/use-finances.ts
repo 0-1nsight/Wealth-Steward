@@ -85,6 +85,51 @@ export function useCreateExpense() {
   });
 }
 
+export function useDeleteExpense() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete expense");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.expenses.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.expenses.split.path] });
+      toast({ title: "Expense Deleted", description: "Expense removed successfully." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Could not delete expense.", variant: "destructive" });
+    }
+  });
+}
+
+export function useUpdateExpense() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertExpense> }) => {
+      const res = await fetch(`/api/expenses/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update expense");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.expenses.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.expenses.split.path] });
+      toast({ title: "Expense Updated", description: "Changes saved successfully." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Could not update expense.", variant: "destructive" });
+    }
+  });
+}
+
 export function useExpenseSplit() {
   return useQuery({
     queryKey: [api.expenses.split.path],

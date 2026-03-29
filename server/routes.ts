@@ -91,6 +91,32 @@ export async function registerRoutes(
     res.json(expenses);
   });
 
+  app.patch(api.expenses.update.path, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const bodySchema = insertExpenseSchema.partial().extend({
+        amount: z.coerce.string().optional(),
+        userId: z.coerce.number().optional(),
+      });
+      const updates = bodySchema.parse(req.body);
+      const expense = await storage.updateExpense(id, updates);
+      if (!expense) return res.status(404).json({ message: "Expense not found" });
+      res.json(expense);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.delete(api.expenses.delete.path, async (req, res) => {
+    const id = Number(req.params.id);
+    const deleted = await storage.deleteExpense(id);
+    if (!deleted) return res.status(404).json({ message: "Expense not found" });
+    res.json({ success: true });
+  });
+
   app.get(api.expenses.split.path, async (req, res) => {
     const users = await storage.listUsers();
     const incomes = await storage.getAllIncomes();

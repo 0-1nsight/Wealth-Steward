@@ -77,6 +77,22 @@ export const api = {
         200: z.array(z.custom<typeof expenses.$inferSelect>()),
       },
     },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/expenses/:id',
+      responses: {
+        200: z.custom<typeof expenses.$inferSelect>(),
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/expenses/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        404: errorSchemas.notFound,
+      },
+    },
     split: {
       method: 'GET' as const,
       path: '/api/expenses/split',
