@@ -36,11 +36,22 @@ export const goals = pgTable("goals", {
   deadline: timestamp("deadline"),
 });
 
+export const budgets = pgTable("budgets", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id"), // Null for shared/household budgets
+  title: text("title").notNull(),
+  category: text("category").notNull(),
+  monthlyLimit: numeric("monthly_limit").notNull(),
+  isRecurring: boolean("is_recurring").default(true),
+  recurrenceInterval: text("recurrence_interval").default("monthly"), // "weekly" | "monthly" | "yearly"
+});
+
 // Schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertIncomeSchema = createInsertSchema(incomes).omit({ id: true, date: true });
 export const insertExpenseSchema = createInsertSchema(expenses).omit({ id: true, date: true });
 export const insertGoalSchema = createInsertSchema(goals).omit({ id: true });
+export const insertBudgetSchema = createInsertSchema(budgets).omit({ id: true });
 
 // Types
 export type User = typeof users.$inferSelect;
@@ -51,3 +62,5 @@ export type Expense = typeof expenses.$inferSelect;
 export type InsertExpense = z.infer<typeof insertExpenseSchema>;
 export type Goal = typeof goals.$inferSelect;
 export type InsertGoal = z.infer<typeof insertGoalSchema>;
+export type Budget = typeof budgets.$inferSelect;
+export type InsertBudget = z.infer<typeof insertBudgetSchema>;

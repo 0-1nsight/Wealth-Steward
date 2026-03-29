@@ -1,4 +1,4 @@
-import { users, incomes, expenses, goals, type User, type InsertUser, type Income, type InsertIncome, type Expense, type InsertExpense, type Goal, type InsertGoal } from "@shared/schema";
+import { users, incomes, expenses, goals, budgets, type User, type InsertUser, type Income, type InsertIncome, type Expense, type InsertExpense, type Goal, type InsertGoal, type Budget, type InsertBudget } from "@shared/schema";
 
 export interface IStorage {
   // Users
@@ -19,6 +19,11 @@ export interface IStorage {
   // Goals
   createGoal(goal: InsertGoal): Promise<Goal>;
   listGoals(): Promise<Goal[]>;
+
+  // Budgets
+  createBudget(budget: InsertBudget): Promise<Budget>;
+  listBudgets(): Promise<Budget[]>;
+  deleteBudget(id: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -26,6 +31,7 @@ export class MemStorage implements IStorage {
   private incomes: Map<number, Income>;
   private expenses: Map<number, Expense>;
   private goals: Map<number, Goal>;
+  private budgets: Map<number, Budget>;
   private currentId: { [key: string]: number };
 
   constructor() {
@@ -33,7 +39,8 @@ export class MemStorage implements IStorage {
     this.incomes = new Map();
     this.expenses = new Map();
     this.goals = new Map();
-    this.currentId = { users: 1, incomes: 1, expenses: 1, goals: 1 };
+    this.budgets = new Map();
+    this.currentId = { users: 1, incomes: 1, expenses: 1, goals: 1, budgets: 1 };
   }
 
   // Users
@@ -101,6 +108,28 @@ export class MemStorage implements IStorage {
 
   async listGoals(): Promise<Goal[]> {
     return Array.from(this.goals.values());
+  }
+
+  // Budgets
+  async createBudget(insertBudget: InsertBudget): Promise<Budget> {
+    const id = this.currentId.budgets++;
+    const budget: Budget = {
+      ...insertBudget,
+      id,
+      isRecurring: insertBudget.isRecurring ?? true,
+      recurrenceInterval: insertBudget.recurrenceInterval ?? "monthly",
+      userId: insertBudget.userId ?? null,
+    };
+    this.budgets.set(id, budget);
+    return budget;
+  }
+
+  async listBudgets(): Promise<Budget[]> {
+    return Array.from(this.budgets.values());
+  }
+
+  async deleteBudget(id: number): Promise<boolean> {
+    return this.budgets.delete(id);
   }
 }
 

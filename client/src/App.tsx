@@ -12,6 +12,7 @@ import Dashboard from "@/pages/dashboard";
 import Incomes from "@/pages/incomes";
 import Expenses from "@/pages/expenses";
 import Goals from "@/pages/goals";
+import Budget from "@/pages/budget";
 import Login from "@/pages/login";
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
@@ -48,6 +49,10 @@ function Router() {
         
         <Route path="/goals">
           <ProtectedRoute component={Goals} />
+        </Route>
+
+        <Route path="/budget">
+          <ProtectedRoute component={Budget} />
         </Route>
 
         <Route component={NotFound} />

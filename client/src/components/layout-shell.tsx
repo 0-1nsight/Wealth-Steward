@@ -4,7 +4,8 @@ import {
   LayoutDashboard, 
   Wallet, 
   Receipt, 
-  Target, 
+  Target,
+  PiggyBank,
   LogOut, 
   Menu,
   X
@@ -28,6 +29,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     { href: "/incomes", label: "Income", icon: Wallet },
     { href: "/expenses", label: "Expenses", icon: Receipt },
     { href: "/goals", label: "Goals", icon: Target },
+    { href: "/budget", label: "Budget", icon: PiggyBank },
   ];
 
   return (

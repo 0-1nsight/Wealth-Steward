@@ -3,7 +3,7 @@ import type { Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { insertUserSchema, insertIncomeSchema, insertExpenseSchema, insertGoalSchema } from "@shared/schema";
+import { insertUserSchema, insertIncomeSchema, insertExpenseSchema, insertGoalSchema, insertBudgetSchema } from "@shared/schema";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -162,6 +162,38 @@ export async function registerRoutes(
     res.json(goals);
   });
 
+  // Budgets
+  app.post(api.budgets.create.path, async (req, res) => {
+    try {
+      const bodySchema = insertBudgetSchema.extend({
+        monthlyLimit: z.coerce.string(),
+        userId: z.coerce.number().nullable().optional(),
+      });
+      const input = bodySchema.parse(req.body);
+      const budget = await storage.createBudget(input);
+      res.status(201).json(budget);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  app.get(api.budgets.list.path, async (req, res) => {
+    const budgets = await storage.listBudgets();
+    res.json(budgets);
+  });
+
+  app.delete(api.budgets.delete.path, async (req, res) => {
+    const id = Number(req.params.id);
+    const deleted = await storage.deleteBudget(id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Budget not found" });
+    }
+    res.json({ success: true });
+  });
+
   // Seed Data
   if ((await storage.listUsers()).length === 0) {
     const user1 = await storage.createUser({ username: "alice", password: "password", baseIncome: "0" });
@@ -175,6 +207,11 @@ export async function registerRoutes(
     await storage.createExpense({ userId: user1.id, title: "Coffee", amount: "5", category: "Personal", isShared: false });
 
     await storage.createGoal({ userId: null, title: "Vacation Fund", targetAmount: "5000", currentAmount: "1200", deadline: new Date("2024-12-31") });
+
+    await storage.createBudget({ userId: null, title: "Monthly Rent", category: "Housing", monthlyLimit: "2000", isRecurring: true, recurrenceInterval: "monthly" });
+    await storage.createBudget({ userId: null, title: "Groceries", category: "Food", monthlyLimit: "600", isRecurring: true, recurrenceInterval: "monthly" });
+    await storage.createBudget({ userId: user1.id, title: "Personal Entertainment", category: "Personal", monthlyLimit: "150", isRecurring: true, recurrenceInterval: "monthly" });
+    await storage.createBudget({ userId: null, title: "Utilities", category: "Utilities", monthlyLimit: "250", isRecurring: true, recurrenceInterval: "monthly" });
   }
 
   return httpServer;

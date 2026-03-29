@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertUserSchema, insertIncomeSchema, insertExpenseSchema, insertGoalSchema, users, incomes, expenses, goals } from './schema';
+import { insertUserSchema, insertIncomeSchema, insertExpenseSchema, insertGoalSchema, insertBudgetSchema, users, incomes, expenses, goals, budgets } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -106,6 +106,32 @@ export const api = {
       path: '/api/goals',
       responses: {
         200: z.array(z.custom<typeof goals.$inferSelect>()),
+      },
+    },
+  },
+  budgets: {
+    create: {
+      method: 'POST' as const,
+      path: '/api/budgets',
+      input: insertBudgetSchema,
+      responses: {
+        201: z.custom<typeof budgets.$inferSelect>(),
+        400: errorSchemas.validation,
+      },
+    },
+    list: {
+      method: 'GET' as const,
+      path: '/api/budgets',
+      responses: {
+        200: z.array(z.custom<typeof budgets.$inferSelect>()),
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/budgets/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        404: errorSchemas.notFound,
       },
     },
   },
